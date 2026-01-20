@@ -1,0 +1,1094 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OSRS Music Player</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            color: #e0e0e0;
+            margin: 0;
+            padding: 20px;
+            min-height: 100vh;
+        }
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+        }
+        h1 {
+            color: #ffd700;
+            text-align: center;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+        }
+        .controls {
+            background: rgba(0,0,0,0.3);
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+        }
+        .lookup-section {
+            background: rgba(0,0,0,0.3);
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+        }
+        .lookup-section h3 {
+            margin-top: 0;
+            color: #ffd700;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .lookup-section h3 img {
+            width: 24px;
+            height: 24px;
+        }
+        .lookup-row {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+        .lookup-input {
+            flex: 1;
+            padding: 10px;
+            border: 2px solid #444;
+            border-radius: 5px;
+            background: #2a2a2a;
+            color: #e0e0e0;
+            font-size: 1em;
+        }
+        .lookup-input:focus {
+            outline: none;
+            border-color: #ffd700;
+        }
+        .lookup-status {
+            color: #888;
+            font-size: 0.9em;
+        }
+        .lookup-status.success { color: #4caf50; }
+        .lookup-status.error { color: #f44336; }
+        .now-playing {
+            text-align: center;
+            font-size: 1.2em;
+            margin-bottom: 15px;
+            color: #ffd700;
+        }
+        .buttons {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            flex-wrap: wrap;
+            margin-bottom: 15px;
+        }
+        button {
+            background: linear-gradient(180deg, #4a4a4a 0%, #2a2a2a 100%);
+            border: 2px solid #ffd700;
+            color: #ffd700;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 1em;
+            transition: all 0.2s;
+        }
+        button:hover {
+            background: linear-gradient(180deg, #5a5a5a 0%, #3a3a3a 100%);
+            transform: translateY(-2px);
+        }
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+        button.active {
+            background: linear-gradient(180deg, #ffd700 0%, #b8860b 100%);
+            color: #1a1a2e;
+        }
+        button.runelite {
+            background: linear-gradient(180deg, #1e90ff 0%, #0066cc 100%);
+            border-color: #1e90ff;
+            color: white;
+        }
+        button.runelite:hover {
+            background: linear-gradient(180deg, #3aa0ff 0%, #0077dd 100%);
+        }
+        button.download {
+            background: linear-gradient(180deg, #4caf50 0%, #388e3c 100%);
+            border-color: #4caf50;
+            color: white;
+        }
+        button.download:hover {
+            background: linear-gradient(180deg, #5cbf60 0%, #409e4c 100%);
+        }
+        audio {
+            width: 100%;
+            margin-top: 10px;
+        }
+        .search-box {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #444;
+            border-radius: 5px;
+            background: #2a2a2a;
+            color: #e0e0e0;
+            font-size: 1em;
+            margin-bottom: 10px;
+        }
+        .search-box:focus {
+            outline: none;
+            border-color: #ffd700;
+        }
+        .stats {
+            text-align: center;
+            margin-bottom: 15px;
+            color: #aaa;
+        }
+        .track-list {
+            background: rgba(0,0,0,0.3);
+            border-radius: 10px;
+            max-height: 500px;
+            overflow-y: auto;
+        }
+        .track {
+            display: flex;
+            align-items: center;
+            padding: 10px 15px;
+            border-bottom: 1px solid #333;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .track:hover {
+            background: rgba(255,215,0,0.1);
+        }
+        .track.playing {
+            background: rgba(255,215,0,0.2);
+            border-left: 3px solid #ffd700;
+        }
+        .track.unlocked {
+            background: rgba(0,255,0,0.05);
+        }
+        .track.unlocked.playing {
+            background: rgba(255,215,0,0.2);
+        }
+        .track-checkbox {
+            margin-right: 10px;
+            width: 18px;
+            height: 18px;
+            cursor: pointer;
+            accent-color: #ffd700;
+        }
+        .track-name {
+            flex: 1;
+        }
+        .track-play {
+            padding: 5px 10px;
+            font-size: 0.9em;
+        }
+        .track-download {
+            padding: 5px 10px;
+            font-size: 0.9em;
+            margin-left: 5px;
+            border-color: #4caf50;
+            color: #4caf50;
+        }
+        .track-download:hover {
+            background: #4caf50;
+            color: white;
+        }
+        .filter-buttons {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            margin-bottom: 10px;
+            flex-wrap: wrap;
+        }
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #888;
+        }
+        .import-export {
+            margin-top: 20px;
+            text-align: center;
+        }
+        .import-export textarea {
+            width: 100%;
+            height: 100px;
+            background: #2a2a2a;
+            color: #e0e0e0;
+            border: 2px solid #444;
+            border-radius: 5px;
+            padding: 10px;
+            font-family: monospace;
+            font-size: 12px;
+            margin-top: 10px;
+        }
+        .hidden { display: none; }
+        .download-section {
+            background: rgba(0,0,0,0.3);
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+        }
+        .download-section h3 {
+            margin-top: 0;
+            color: #4caf50;
+        }
+        .progress-bar {
+            width: 100%;
+            height: 20px;
+            background: #2a2a2a;
+            border-radius: 10px;
+            overflow: hidden;
+            margin: 10px 0;
+        }
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #4caf50, #8bc34a);
+            transition: width 0.3s;
+            width: 0%;
+        }
+        .progress-text {
+            text-align: center;
+            font-size: 0.9em;
+            color: #888;
+        }
+        .offline-indicator {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            margin-left: 5px;
+        }
+        .offline-indicator.available { background: #4caf50; }
+        .offline-indicator.unavailable { background: #666; }
+        .mode-toggle {
+            text-align: center;
+            margin-bottom: 15px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎵 OSRS Music Shuffler</h1>
+
+        <!-- RuneLite Lookup Section -->
+        <div class="lookup-section">
+            <h3>
+                <img src="https://oldschool.runescape.wiki/images/RuneLite_icon.png" alt="RuneLite">
+                RuneLite WikiSync Lookup
+            </h3>
+            <div class="lookup-row">
+                <input type="text" class="lookup-input" id="rsn-input" placeholder="Enter your RuneScape name...">
+                <button class="runelite" id="lookup-btn">Look up</button>
+            </div>
+            <div class="lookup-status" id="lookup-status">
+                Requires RuneLite with WikiSync plugin enabled. Your unlocked tracks sync automatically when you play.
+            </div>
+        </div>
+
+        <!-- Download Section -->
+        <div class="download-section">
+            <h3>📥 Offline Mode</h3>
+            <p style="margin: 0 0 10px 0; color: #888; font-size: 0.9em;">
+                Download tracks for offline playback. Tracks are stored in your browser.
+            </p>
+            <div class="buttons">
+                <button class="download" id="download-all">Download All Tracks</button>
+                <button class="download" id="download-unlocked">Download Unlocked Only</button>
+                <button id="clear-downloads">Clear Downloaded</button>
+            </div>
+            <h4 style="color: #ffd700; margin: 20px 0 10px 0;">💾 Save to Disk</h4>
+            <p style="margin: 0 0 10px 0; color: #888; font-size: 0.9em;">
+                Save .ogg files to your computer. Choose folder (Chrome/Edge) or download as ZIP.
+            </p>
+            <div class="buttons">
+                <button class="download" id="save-all-disk">Save All to Folder</button>
+                <button class="download" id="save-unlocked-disk">Save Unlocked to Folder</button>
+            </div>
+            <div class="buttons">
+                <button id="zip-all">Download All as ZIP</button>
+                <button id="zip-unlocked">Download Unlocked as ZIP</button>
+            </div>
+            <div class="progress-bar hidden" id="download-progress-bar">
+                <div class="progress-fill" id="download-progress-fill"></div>
+            </div>
+            <div class="progress-text" id="download-progress-text"></div>
+            <div class="mode-toggle">
+                <button id="toggle-offline">🌐 Online Mode</button>
+            </div>
+        </div>
+
+        <div class="controls">
+            <div class="now-playing" id="now-playing">Select a track or shuffle to begin</div>
+            <audio id="player" controls></audio>
+            <div class="buttons">
+                <button id="shuffle-all">🔀 Shuffle All</button>
+                <button id="shuffle-unlocked">🔀 Shuffle Unlocked</button>
+                <button id="prev">⏮ Prev</button>
+                <button id="next">⏭ Next</button>
+            </div>
+            <div class="buttons">
+                <button id="toggle-loop">🔁 Loop: Off</button>
+                <button id="toggle-autoplay">▶️ Autoplay: On</button>
+            </div>
+        </div>
+
+        <div class="stats" id="stats">Loading tracks...</div>
+
+        <input type="text" class="search-box" id="search" placeholder="Search tracks...">
+
+        <div class="filter-buttons">
+            <button id="filter-all" class="active">All</button>
+            <button id="filter-unlocked">Unlocked Only</button>
+            <button id="filter-locked">Locked Only</button>
+            <button id="filter-downloaded">Downloaded</button>
+        </div>
+        <div class="filter-buttons">
+            <button id="select-all">Select All Visible</button>
+            <button id="deselect-all">Deselect All Visible</button>
+        </div>
+
+        <div class="track-list" id="track-list">
+            <div class="loading">Loading tracks from wiki...</div>
+        </div>
+
+        <div class="import-export">
+            <button id="export-btn">📤 Export Unlocked List</button>
+            <button id="import-btn">📥 Import Unlocked List</button>
+            <textarea id="import-export-area" class="hidden" placeholder="Paste your unlocked tracks here (one per line) and click Import"></textarea>
+        </div>
+    </div>
+
+    <script>
+        const WIKI_API = 'https://oldschool.runescape.wiki/api.php';
+        const AUDIO_BASE = 'https://oldschool.runescape.wiki/images/';
+        const RUNELITE_API = 'https://sync.runescape.wiki/runelite/player/';
+
+        let allTracks = [];
+        let filteredTracks = [];
+        let unlockedTracks = new Set(JSON.parse(localStorage.getItem('osrs-unlocked') || '[]'));
+        let downloadedTracks = new Map(); // track name -> blob URL
+        let currentTrack = null;
+        let playlist = [];
+        let playlistIndex = -1;
+        let autoplay = true;
+        let loop = false;
+        let currentFilter = 'all';
+        let offlineMode = false;
+        let downloadedTrackNames = new Set(JSON.parse(localStorage.getItem('osrs-downloaded-names') || '[]'));
+
+        const player = document.getElementById('player');
+        const trackList = document.getElementById('track-list');
+        const nowPlaying = document.getElementById('now-playing');
+        const searchBox = document.getElementById('search');
+        const statsEl = document.getElementById('stats');
+
+        // IndexedDB for storing audio blobs
+        let db;
+        const DB_NAME = 'osrs-music-db';
+        const STORE_NAME = 'tracks';
+
+        async function initDB() {
+            return new Promise((resolve, reject) => {
+                const request = indexedDB.open(DB_NAME, 1);
+                request.onerror = () => reject(request.error);
+                request.onsuccess = () => {
+                    db = request.result;
+                    resolve(db);
+                };
+                request.onupgradeneeded = (event) => {
+                    const database = event.target.result;
+                    if (!database.objectStoreNames.contains(STORE_NAME)) {
+                        database.createObjectStore(STORE_NAME, { keyPath: 'name' });
+                    }
+                };
+            });
+        }
+
+        async function saveTrackToDB(name, blob) {
+            return new Promise((resolve, reject) => {
+                const transaction = db.transaction([STORE_NAME], 'readwrite');
+                const store = transaction.objectStore(STORE_NAME);
+                const request = store.put({ name, blob });
+                request.onsuccess = () => resolve();
+                request.onerror = () => reject(request.error);
+            });
+        }
+
+        async function getTrackFromDB(name) {
+            return new Promise((resolve, reject) => {
+                const transaction = db.transaction([STORE_NAME], 'readonly');
+                const store = transaction.objectStore(STORE_NAME);
+                const request = store.get(name);
+                request.onsuccess = () => resolve(request.result?.blob);
+                request.onerror = () => reject(request.error);
+            });
+        }
+
+        async function deleteTrackFromDB(name) {
+            return new Promise((resolve, reject) => {
+                const transaction = db.transaction([STORE_NAME], 'readwrite');
+                const store = transaction.objectStore(STORE_NAME);
+                const request = store.delete(name);
+                request.onsuccess = () => resolve();
+                request.onerror = () => reject(request.error);
+            });
+        }
+
+        async function clearAllTracksFromDB() {
+            return new Promise((resolve, reject) => {
+                const transaction = db.transaction([STORE_NAME], 'readwrite');
+                const store = transaction.objectStore(STORE_NAME);
+                const request = store.clear();
+                request.onsuccess = () => resolve();
+                request.onerror = () => reject(request.error);
+            });
+        }
+
+        async function getAllTrackNamesFromDB() {
+            return new Promise((resolve, reject) => {
+                const transaction = db.transaction([STORE_NAME], 'readonly');
+                const store = transaction.objectStore(STORE_NAME);
+                const request = store.getAllKeys();
+                request.onsuccess = () => resolve(new Set(request.result));
+                request.onerror = () => reject(request.error);
+            });
+        }
+
+        // Fetch all music tracks from wiki
+        async function fetchTracks() {
+            const tracks = [];
+            let continueToken = '';
+
+            while (true) {
+                const params = new URLSearchParams({
+                    action: 'query',
+                    list: 'categorymembers',
+                    cmtitle: 'Category:Music tracks',
+                    cmlimit: '500',
+                    format: 'json',
+                    origin: '*'
+                });
+                if (continueToken) params.append('cmcontinue', continueToken);
+
+                try {
+                    const response = await fetch(`${WIKI_API}?${params}`);
+                    const data = await response.json();
+
+                    if (data.query && data.query.categorymembers) {
+                        for (const page of data.query.categorymembers) {
+                            if (!page.title.includes(':') && !page.title.includes('/')) {
+                                tracks.push(page.title);
+                            }
+                        }
+                    }
+
+                    if (data.continue && data.continue.cmcontinue) {
+                        continueToken = data.continue.cmcontinue;
+                    } else {
+                        break;
+                    }
+                } catch (e) {
+                    console.error('Failed to fetch from wiki:', e);
+                    break;
+                }
+            }
+
+            return tracks.sort((a, b) => a.localeCompare(b));
+        }
+
+        // RuneLite WikiSync lookup
+        async function lookupPlayer(rsn) {
+            const statusEl = document.getElementById('lookup-status');
+            statusEl.className = 'lookup-status';
+            statusEl.textContent = `Looking up ${rsn}...`;
+
+            try {
+                const response = await fetch(`${RUNELITE_API}${encodeURIComponent(rsn)}/STANDARD`);
+
+                if (!response.ok) {
+                    if (response.status === 404) {
+                        throw new Error('Player not found. Make sure WikiSync plugin is enabled in RuneLite and you\'ve logged in recently.');
+                    }
+                    throw new Error(`HTTP ${response.status}`);
+                }
+
+                const data = await response.json();
+
+                if (data.music_tracks) {
+                    // music_tracks is an object where keys are track names and values indicate unlock status
+                    const tracks = Object.keys(data.music_tracks).filter(t => data.music_tracks[t]);
+
+                    // Clear and set unlocked tracks
+                    unlockedTracks.clear();
+                    tracks.forEach(t => unlockedTracks.add(t));
+                    saveUnlocked();
+                    renderTracks();
+
+                    statusEl.className = 'lookup-status success';
+                    statusEl.textContent = `✓ Loaded ${tracks.length} unlocked tracks for ${rsn}!`;
+
+                    // Save RSN for future
+                    localStorage.setItem('osrs-rsn', rsn);
+                } else {
+                    throw new Error('No music track data found. Make sure you\'ve logged in with WikiSync enabled.');
+                }
+            } catch (e) {
+                statusEl.className = 'lookup-status error';
+                statusEl.textContent = `✗ Error: ${e.message}`;
+                console.error('Lookup failed:', e);
+            }
+        }
+
+        // Download a single track
+        async function downloadTrack(trackName) {
+            const url = getAudioUrl(trackName);
+            try {
+                const response = await fetch(url);
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                const blob = await response.blob();
+                await saveTrackToDB(trackName, blob);
+                downloadedTrackNames.add(trackName);
+                localStorage.setItem('osrs-downloaded-names', JSON.stringify([...downloadedTrackNames]));
+                return true;
+            } catch (e) {
+                console.error(`Failed to download ${trackName}:`, e);
+                return false;
+            }
+        }
+
+        // Save tracks to disk using File System Access API
+        async function saveTracksToDisk(trackNames) {
+            const progressBar = document.getElementById('download-progress-bar');
+            const progressFill = document.getElementById('download-progress-fill');
+            const progressText = document.getElementById('download-progress-text');
+
+            // Check if File System Access API is supported
+            if (!('showDirectoryPicker' in window)) {
+                alert('Your browser doesn\'t support folder selection. Use the ZIP download instead, or try Chrome/Edge.');
+                return;
+            }
+
+            let dirHandle;
+            try {
+                dirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
+            } catch (e) {
+                if (e.name !== 'AbortError') {
+                    alert('Failed to select folder: ' + e.message);
+                }
+                return;
+            }
+
+            progressBar.classList.remove('hidden');
+            let completed = 0;
+            let failed = 0;
+
+            const batchSize = 5;
+            for (let i = 0; i < trackNames.length; i += batchSize) {
+                const batch = trackNames.slice(i, i + batchSize);
+
+                await Promise.all(batch.map(async (trackName) => {
+                    try {
+                        const url = getAudioUrl(trackName);
+                        const response = await fetch(url);
+                        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                        const blob = await response.blob();
+
+                        const filename = trackName.replace(/[<>:"/\\|?*]/g, '_') + '.ogg';
+                        const fileHandle = await dirHandle.getFileHandle(filename, { create: true });
+                        const writable = await fileHandle.createWritable();
+                        await writable.write(blob);
+                        await writable.close();
+
+                        completed++;
+                    } catch (e) {
+                        console.error(`Failed to save ${trackName}:`, e);
+                        failed++;
+                    }
+                }));
+
+                const progress = ((completed + failed) / trackNames.length) * 100;
+                progressFill.style.width = `${progress}%`;
+                progressText.textContent = `Saving ${completed}/${trackNames.length} tracks${failed > 0 ? ` (${failed} failed)` : ''}`;
+            }
+
+            progressText.textContent = `✓ Complete! ${completed} tracks saved to folder${failed > 0 ? `, ${failed} failed` : ''}`;
+            setTimeout(() => {
+                progressBar.classList.add('hidden');
+                progressText.textContent = '';
+            }, 5000);
+        }
+
+        // Download tracks as ZIP file
+        async function downloadTracksAsZip(trackNames, zipName) {
+            const progressBar = document.getElementById('download-progress-bar');
+            const progressFill = document.getElementById('download-progress-fill');
+            const progressText = document.getElementById('download-progress-text');
+
+            if (typeof JSZip === 'undefined') {
+                alert('JSZip library not loaded. Check your internet connection and refresh.');
+                return;
+            }
+
+            progressBar.classList.remove('hidden');
+            progressText.textContent = 'Creating ZIP file...';
+
+            const zip = new JSZip();
+            let completed = 0;
+            let failed = 0;
+
+            const batchSize = 5;
+            for (let i = 0; i < trackNames.length; i += batchSize) {
+                const batch = trackNames.slice(i, i + batchSize);
+
+                await Promise.all(batch.map(async (trackName) => {
+                    try {
+                        const url = getAudioUrl(trackName);
+                        const response = await fetch(url);
+                        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                        const blob = await response.blob();
+
+                        const filename = trackName.replace(/[<>:"/\\|?*]/g, '_') + '.ogg';
+                        zip.file(filename, blob);
+
+                        completed++;
+                    } catch (e) {
+                        console.error(`Failed to fetch ${trackName}:`, e);
+                        failed++;
+                    }
+                }));
+
+                const progress = ((completed + failed) / trackNames.length) * 100;
+                progressFill.style.width = `${progress}%`;
+                progressText.textContent = `Fetching ${completed}/${trackNames.length} tracks${failed > 0 ? ` (${failed} failed)` : ''}`;
+            }
+
+            progressText.textContent = 'Generating ZIP file (this may take a moment)...';
+            progressFill.style.width = '100%';
+
+            try {
+                const content = await zip.generateAsync({ type: 'blob' }, (metadata) => {
+                    progressText.textContent = `Compressing: ${Math.round(metadata.percent)}%`;
+                });
+
+                // Trigger download
+                const url = URL.createObjectURL(content);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = zipName;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+
+                progressText.textContent = `✓ ZIP download started! ${completed} tracks${failed > 0 ? `, ${failed} failed` : ''}`;
+            } catch (e) {
+                progressText.textContent = `✗ Failed to create ZIP: ${e.message}`;
+            }
+
+            setTimeout(() => {
+                progressBar.classList.add('hidden');
+                progressText.textContent = '';
+            }, 5000);
+        }
+
+        // Download multiple tracks to browser storage
+        async function downloadTracks(trackNames) {
+            const progressBar = document.getElementById('download-progress-bar');
+            const progressFill = document.getElementById('download-progress-fill');
+            const progressText = document.getElementById('download-progress-text');
+
+            progressBar.classList.remove('hidden');
+            let completed = 0;
+            let failed = 0;
+
+            // Download in batches to avoid overwhelming the server
+            const batchSize = 5;
+            for (let i = 0; i < trackNames.length; i += batchSize) {
+                const batch = trackNames.slice(i, i + batchSize);
+                const results = await Promise.all(batch.map(t => downloadTrack(t)));
+
+                results.forEach(success => {
+                    if (success) completed++;
+                    else failed++;
+                });
+
+                const progress = ((completed + failed) / trackNames.length) * 100;
+                progressFill.style.width = `${progress}%`;
+                progressText.textContent = `Downloaded ${completed}/${trackNames.length} tracks${failed > 0 ? ` (${failed} failed)` : ''}`;
+                renderTracks();
+            }
+
+            progressText.textContent = `✓ Complete! ${completed} tracks downloaded${failed > 0 ? `, ${failed} failed` : ''}`;
+            setTimeout(() => {
+                progressBar.classList.add('hidden');
+                progressText.textContent = '';
+            }, 3000);
+        }
+
+        function getAudioUrl(trackName) {
+            const filename = trackName.replace(/ /g, '_') + '.ogg';
+            return AUDIO_BASE + filename;
+        }
+
+        async function getPlayableUrl(trackName) {
+            if (offlineMode || downloadedTrackNames.has(trackName)) {
+                const blob = await getTrackFromDB(trackName);
+                if (blob) {
+                    return URL.createObjectURL(blob);
+                }
+            }
+            return getAudioUrl(trackName);
+        }
+
+        function saveUnlocked() {
+            localStorage.setItem('osrs-unlocked', JSON.stringify([...unlockedTracks]));
+            updateStats();
+        }
+
+        function updateStats() {
+            const total = allTracks.length;
+            const unlocked = unlockedTracks.size;
+            const downloaded = downloadedTrackNames.size;
+            statsEl.innerHTML = `${unlocked} / ${total} tracks unlocked (${Math.round(unlocked/total*100)}%) &nbsp;|&nbsp; ${downloaded} downloaded`;
+        }
+
+        function renderTracks() {
+            const searchTerm = searchBox.value.toLowerCase();
+            filteredTracks = allTracks.filter(track => {
+                const matchesSearch = track.toLowerCase().includes(searchTerm);
+                const isUnlocked = unlockedTracks.has(track);
+                const isDownloaded = downloadedTrackNames.has(track);
+
+                if (currentFilter === 'unlocked') return matchesSearch && isUnlocked;
+                if (currentFilter === 'locked') return matchesSearch && !isUnlocked;
+                if (currentFilter === 'downloaded') return matchesSearch && isDownloaded;
+                return matchesSearch;
+            });
+
+            trackList.innerHTML = filteredTracks.map(track => {
+                const isUnlocked = unlockedTracks.has(track);
+                const isPlaying = track === currentTrack;
+                const isDownloaded = downloadedTrackNames.has(track);
+                return `
+                    <div class="track ${isUnlocked ? 'unlocked' : ''} ${isPlaying ? 'playing' : ''}" data-track="${track}">
+                        <input type="checkbox" class="track-checkbox" ${isUnlocked ? 'checked' : ''} data-track="${track}">
+                        <span class="track-name">
+                            ${track}
+                            <span class="offline-indicator ${isDownloaded ? 'available' : 'unavailable'}" title="${isDownloaded ? 'Available offline' : 'Not downloaded'}"></span>
+                        </span>
+                        <button class="track-play" data-track="${track}">▶</button>
+                        <button class="track-download" data-track="${track}" ${isDownloaded ? 'disabled' : ''}>
+                            ${isDownloaded ? '✓' : '↓'}
+                        </button>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        async function playTrack(trackName) {
+            currentTrack = trackName;
+            const url = await getPlayableUrl(trackName);
+            player.src = url;
+            player.play().catch(e => {
+                console.error('Playback failed:', e);
+                nowPlaying.textContent = `Error playing: ${trackName}`;
+            });
+            const offlineLabel = downloadedTrackNames.has(trackName) ? ' [offline]' : '';
+            nowPlaying.textContent = `🎵 Now playing: ${trackName}${offlineLabel}`;
+            renderTracks();
+
+            const playingEl = document.querySelector('.track.playing');
+            if (playingEl) playingEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+
+        function shuffleArray(arr) {
+            const shuffled = [...arr];
+            for (let i = shuffled.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+            }
+            return shuffled;
+        }
+
+        function shufflePlay(unlockedOnly = false) {
+            let tracks;
+            if (offlineMode) {
+                tracks = allTracks.filter(t => downloadedTrackNames.has(t));
+                if (unlockedOnly) {
+                    tracks = tracks.filter(t => unlockedTracks.has(t));
+                }
+            } else {
+                tracks = unlockedOnly
+                    ? allTracks.filter(t => unlockedTracks.has(t))
+                    : allTracks;
+            }
+
+            if (tracks.length === 0) {
+                nowPlaying.textContent = unlockedOnly
+                    ? 'No unlocked tracks! Use RuneLite lookup or check some boxes.'
+                    : offlineMode
+                        ? 'No downloaded tracks! Download some first.'
+                        : 'No tracks available!';
+                return;
+            }
+
+            playlist = shuffleArray(tracks);
+            playlistIndex = 0;
+            playTrack(playlist[0]);
+        }
+
+        function playNext() {
+            if (playlist.length === 0) {
+                const tracks = offlineMode
+                    ? filteredTracks.filter(t => downloadedTrackNames.has(t))
+                    : filteredTracks;
+                playlist = shuffleArray(tracks.length > 0 ? tracks : allTracks);
+                playlistIndex = -1;
+            }
+
+            playlistIndex = (playlistIndex + 1) % playlist.length;
+            playTrack(playlist[playlistIndex]);
+        }
+
+        function playPrev() {
+            if (playlist.length === 0) return;
+            playlistIndex = (playlistIndex - 1 + playlist.length) % playlist.length;
+            playTrack(playlist[playlistIndex]);
+        }
+
+        // Event listeners
+        document.getElementById('shuffle-all').addEventListener('click', () => shufflePlay(false));
+        document.getElementById('shuffle-unlocked').addEventListener('click', () => shufflePlay(true));
+        document.getElementById('next').addEventListener('click', playNext);
+        document.getElementById('prev').addEventListener('click', playPrev);
+
+        document.getElementById('toggle-loop').addEventListener('click', (e) => {
+            loop = !loop;
+            player.loop = loop;
+            e.target.textContent = `🔁 Loop: ${loop ? 'On' : 'Off'}`;
+            e.target.classList.toggle('active', loop);
+        });
+
+        document.getElementById('toggle-autoplay').addEventListener('click', (e) => {
+            autoplay = !autoplay;
+            e.target.textContent = `▶️ Autoplay: ${autoplay ? 'On' : 'Off'}`;
+            e.target.classList.toggle('active', autoplay);
+        });
+
+        document.getElementById('toggle-offline').addEventListener('click', (e) => {
+            offlineMode = !offlineMode;
+            e.target.textContent = offlineMode ? '📴 Offline Mode' : '🌐 Online Mode';
+            e.target.classList.toggle('active', offlineMode);
+        });
+
+        player.addEventListener('ended', () => {
+            if (!loop && autoplay && playlist.length > 0) {
+                playNext();
+            }
+        });
+
+        searchBox.addEventListener('input', renderTracks);
+
+        // Filter buttons
+        ['all', 'unlocked', 'locked', 'downloaded'].forEach(filter => {
+            document.getElementById(`filter-${filter}`).addEventListener('click', (e) => {
+                currentFilter = filter;
+                document.querySelectorAll('.filter-buttons button').forEach(b => b.classList.remove('active'));
+                e.target.classList.add('active');
+                renderTracks();
+            });
+        });
+
+        document.getElementById('select-all').addEventListener('click', () => {
+            filteredTracks.forEach(t => unlockedTracks.add(t));
+            saveUnlocked();
+            renderTracks();
+        });
+
+        document.getElementById('deselect-all').addEventListener('click', () => {
+            filteredTracks.forEach(t => unlockedTracks.delete(t));
+            saveUnlocked();
+            renderTracks();
+        });
+
+        // RuneLite lookup
+        document.getElementById('lookup-btn').addEventListener('click', () => {
+            const rsn = document.getElementById('rsn-input').value.trim();
+            if (rsn) lookupPlayer(rsn);
+        });
+
+        document.getElementById('rsn-input').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                const rsn = e.target.value.trim();
+                if (rsn) lookupPlayer(rsn);
+            }
+        });
+
+        // Download buttons
+        document.getElementById('download-all').addEventListener('click', async () => {
+            const toDownload = allTracks.filter(t => !downloadedTrackNames.has(t));
+            if (toDownload.length === 0) {
+                alert('All tracks already downloaded!');
+                return;
+            }
+            if (confirm(`Download ${toDownload.length} tracks? This may take a while.`)) {
+                await downloadTracks(toDownload);
+            }
+        });
+
+        document.getElementById('download-unlocked').addEventListener('click', async () => {
+            const toDownload = [...unlockedTracks].filter(t => !downloadedTrackNames.has(t));
+            if (toDownload.length === 0) {
+                alert('All unlocked tracks already downloaded!');
+                return;
+            }
+            if (confirm(`Download ${toDownload.length} unlocked tracks?`)) {
+                await downloadTracks(toDownload);
+            }
+        });
+
+        document.getElementById('clear-downloads').addEventListener('click', async () => {
+            if (confirm('Delete all downloaded tracks from browser storage?')) {
+                await clearAllTracksFromDB();
+                downloadedTrackNames.clear();
+                localStorage.setItem('osrs-downloaded-names', '[]');
+                renderTracks();
+                updateStats();
+                alert('Downloads cleared!');
+            }
+        });
+
+        // Save to disk buttons
+        document.getElementById('save-all-disk').addEventListener('click', async () => {
+            if (confirm(`Save all ${allTracks.length} tracks to a folder? This will download from the wiki.`)) {
+                await saveTracksToDisk(allTracks);
+            }
+        });
+
+        document.getElementById('save-unlocked-disk').addEventListener('click', async () => {
+            const tracks = [...unlockedTracks];
+            if (tracks.length === 0) {
+                alert('No unlocked tracks! Use RuneLite lookup first.');
+                return;
+            }
+            if (confirm(`Save ${tracks.length} unlocked tracks to a folder?`)) {
+                await saveTracksToDisk(tracks);
+            }
+        });
+
+        // ZIP download buttons
+        document.getElementById('zip-all').addEventListener('click', async () => {
+            if (confirm(`Download all ${allTracks.length} tracks as a ZIP file? This may take a while and use a lot of memory.`)) {
+                await downloadTracksAsZip(allTracks, 'osrs-music-all.zip');
+            }
+        });
+
+        document.getElementById('zip-unlocked').addEventListener('click', async () => {
+            const tracks = [...unlockedTracks];
+            if (tracks.length === 0) {
+                alert('No unlocked tracks! Use RuneLite lookup first.');
+                return;
+            }
+            if (confirm(`Download ${tracks.length} unlocked tracks as a ZIP file?`)) {
+                await downloadTracksAsZip(tracks, 'osrs-music-unlocked.zip');
+            }
+        });
+
+        // Track list clicks
+        trackList.addEventListener('click', async (e) => {
+            const track = e.target.dataset.track;
+            if (!track) return;
+
+            if (e.target.classList.contains('track-checkbox')) {
+                if (e.target.checked) {
+                    unlockedTracks.add(track);
+                } else {
+                    unlockedTracks.delete(track);
+                }
+                saveUnlocked();
+                renderTracks();
+            } else if (e.target.classList.contains('track-play')) {
+                playlist = [track];
+                playlistIndex = 0;
+                playTrack(track);
+            } else if (e.target.classList.contains('track-download') && !e.target.disabled) {
+                e.target.disabled = true;
+                e.target.textContent = '...';
+                const success = await downloadTrack(track);
+                e.target.textContent = success ? '✓' : '✗';
+                renderTracks();
+            }
+        });
+
+        // Import/Export
+        const importExportArea = document.getElementById('import-export-area');
+
+        document.getElementById('export-btn').addEventListener('click', () => {
+            importExportArea.classList.remove('hidden');
+            importExportArea.value = [...unlockedTracks].sort().join('\n');
+            importExportArea.select();
+        });
+
+        document.getElementById('import-btn').addEventListener('click', () => {
+            if (importExportArea.classList.contains('hidden')) {
+                importExportArea.classList.remove('hidden');
+                importExportArea.value = '';
+                importExportArea.placeholder = 'Paste your unlocked tracks here (one per line) and click Import again';
+            } else {
+                const lines = importExportArea.value.split('\n').map(l => l.trim()).filter(l => l);
+                lines.forEach(track => {
+                    if (allTracks.includes(track)) {
+                        unlockedTracks.add(track);
+                    }
+                });
+                saveUnlocked();
+                renderTracks();
+                importExportArea.classList.add('hidden');
+                alert(`Imported ${lines.length} tracks!`);
+            }
+        });
+
+        // Initialize
+        async function init() {
+            trackList.innerHTML = '<div class="loading">Loading tracks from OSRS Wiki...</div>';
+
+            // Initialize IndexedDB
+            try {
+                await initDB();
+                downloadedTrackNames = await getAllTrackNamesFromDB();
+                localStorage.setItem('osrs-downloaded-names', JSON.stringify([...downloadedTrackNames]));
+            } catch (e) {
+                console.error('IndexedDB init failed:', e);
+            }
+
+            // Load saved RSN
+            const savedRsn = localStorage.getItem('osrs-rsn');
+            if (savedRsn) {
+                document.getElementById('rsn-input').value = savedRsn;
+            }
+
+            // Fetch tracks
+            try {
+                allTracks = await fetchTracks();
+                if (allTracks.length < 100) {
+                    throw new Error('Too few tracks returned');
+                }
+            } catch (e) {
+                console.error('Failed to fetch tracks:', e);
+                // Use a minimal fallback
+                allTracks = ["Sea Shanty 2", "Flute Salad", "Harmony", "Newbie Melody", "Adventure"];
+            }
+
+            updateStats();
+            renderTracks();
+        }
+
+        init();
+    </script>
+</body>
+</html>
